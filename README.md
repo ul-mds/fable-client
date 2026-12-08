@@ -1,14 +1,15 @@
 [![PyPI](https://img.shields.io/pypi/v/fable-client?cacheSeconds=0)](https://pypi.org/project/fable-client/)
 [![Python Versions](https://img.shields.io/pypi/pyversions/fable-client?cacheSeconds=0)](https://pypi.org/project/fable-client/)
-![Code Coverage](https://img.shields.io/badge/Coverage-92%25-green.svg)
+![Code Coverage](https://img.shields.io/badge/Coverage-93%25-green.svg)
 [![License](https://img.shields.io/pypi/l/fable-client?cacheSeconds=0)](https://pypi.org/project/fable-client/)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white)](https://conventionalcommits.org)
 
 # FABLE Client
 
 This package contains HTTP-based clients for working with the servers provided by
-the [PPRL service](https://github.com/ul-mds/fable-pprl-service) and the
-[Broker service](https://github.com/ul-mds/fable-broker) which are part of the FABLE
+the [PPRL service](https://github.com/ul-mds/fable-pprl-service), the
+[Broker service](https://github.com/ul-mds/fable-broker), and the
+[Resolver service](https://github.com/ul-mds/fable-resolver) which are part of the FABLE
 (**F**ederated **A**nonymized **B**loom filter **L**inkage **E**ngine) ecosystem.
 It also contains a command-line application which uses the library to process CSV files.
 
@@ -283,7 +284,7 @@ print(json.dumps(stats, indent=2))
 ### Broker Client
 
 The following demonstrates the five main tasks of the `BrokerClient`: creating sessions, refreshing sessions, deleting
-sessions, submitting vectors from different clients and fetching matching results. For further explanation read the
+sessions, submitting vectors from different clients and fetching matching results. For further explanations read the
 documentation of the [Broker service repository](https://github.com/ul-mds/fable-broker).
 
 #### Checking the healthiness of the Broker service
@@ -496,6 +497,168 @@ True
 0.9285348360655737
 [BitVectorMetadata(name='count', value='5')]
 ```
+
+### Resolver Client
+
+The following demonstrates the main capabilities of the `ResolverClient`: getting available (metadata) attributes of
+the connected data provider, registering as a client to a session, submitting pseudonyms to a session, and fetching the
+results of a match session. For further explanations read the documentation of the
+[Resolver service repository](https://github.com/ul-mds/fable-resolver).
+
+#### Checking the healthiness of the Resolver service
+
+```python
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+print(client.is_healthy)
+```
+
+```text
+True
+```
+
+#### Getting the version of the Resolver service
+
+```python
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+print(client.version)
+```
+
+```text
+0.7.1
+```
+
+#### Getting available (metadata) attributes
+
+```python
+import json
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+print(json.dumps(client.get_available_attributes(), indent=2))
+```
+
+```text
+[
+  "birth_date",
+  "birth_place",
+  "civil_status",
+  ...
+]
+```
+
+```python
+import json
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+print(json.dumps(client.get_available_metadata_attributes(), indent=2))
+```
+
+```text
+[
+  "person_created",
+  "person_last_edited"
+]
+```
+
+#### Registering for a matching session
+
+```python
+from fable_model import *
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+client.register_client(
+    request=ClientCreationRequest(
+        session="my-session-id",
+        data_source_domain="my-domain",
+        transformation=BaseTransformRequest(
+            config=TransformConfig(
+                empty_value=EmptyValueHandling.skip,
+            ),
+            global_transformers=GlobalTransformerConfig(
+                after=[NormalizationTransformer()],
+            ),
+        ),
+        masking=BaseMaskRequest(
+            config=MaskConfig(
+                token_size=2,
+                filter=CLKFilter(
+                    hash_values=5,
+                    filter_size=1_000,
+                ),
+                hash=HashConfig(
+                    function=HashFunction(
+                        algorithms=[HashAlgorithm.sha1],
+                    ),
+                    strategy=DoubleHash(),
+                ),
+            ),
+            attributes=[
+                StaticAttributeConfig(attribute_name="first_name"),
+                StaticAttributeConfig(attribute_name="last_name"),
+                StaticAttributeConfig(attribute_name="birth_date"),
+            ],
+        ),
+        metadata_attributes=[
+            MetadataAttribute(name="last_edited", attribute="person_last_edited"),
+        ],
+    ),
+)
+```
+
+#### Submitting pseudonyms
+
+```python
+from fable_model import *
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+client.submit(
+    request=PseudonymsSubmissionRequest(
+        session="my-session-id",
+        pseudonyms=["451141768"],
+    ),
+)
+```
+
+#### Retrieving results
+
+```python
+from fable_model import *
+import fable_client
+
+client = fable_client.ResolverClient(base_url="http://localhost:8084")
+
+r = client.fetch_results(
+    request=ResultsFetchingRequest(
+        session="my-session-id",
+        show_unfinished_results=False,
+    ),
+)
+
+print(r.matches)
+print(r.finished)
+```
+
+```text
+[]
+True
+```
+
+> [!TIP]
+> Note that this matching session has already finished and that there are no matches found because only one client
+> submitted pseudonyms to this session.
 
 ## Command line interface
 
@@ -790,18 +953,28 @@ $ fable estimate faker faker.json faker-output.json
 
 In order to run integration tests, the FABLE PPRL and Broker services are needed.
 The first option is to spin up the service independently and direct pytest to it.
-Alternatively, pytest can start a Docker test container for the duration of the test run.
+Alternatively, pytest can start Docker testcontainers for the duration of the test run.
 The following table shows all available configuration options.
-These variables can be defined in `.env` or `.env.test`.
+These variables can be defined in `.env.test`.
+Pre-existing environment variables take precedence and will not be overwritten by the contents of environment files.
 
-| **Environment variable**                    | **Description**                                                               | **Default** |
-|---------------------------------------------|-------------------------------------------------------------------------------|-------------|
-| PYTEST_PPRL_SERVICE_BASE_URL<sup>1)</sup>   | Base URL for the FABLE PPRL service                                           |             |
-| PYTEST_PPRL_SERVICE_VERSION                 | Tag of the FABLE PPRL service image that will run inside the test container   | latest      |
-| PYTEST_BROKER_SERVICE_BASE_URL<sup>1)</sup> | Base URL for the FABLE Broker service                                         |             |
-| PYTEST_BROKER_SERVICE_VERSION               | Tag of the FABLE Broker service image that will run inside the test container | latest      |
+| **Environment variable**                      | **Description**                                                                 | **Default** |
+|-----------------------------------------------|---------------------------------------------------------------------------------|-------------|
+| PYTEST_PPRL_SERVICE_BASE_URL<sup>1)</sup>     | Base URL for the FABLE PPRL service                                             |             |
+| PYTEST_PPRL_SERVICE_VERSION                   | Tag of the FABLE PPRL service image that will run inside the testcontainer      | latest      |
+| PYTEST_BROKER_SERVICE_BASE_URL<sup>1)</sup>   | Base URL for the FABLE Broker service                                           |             |
+| PYTEST_BROKER_SERVICE_VERSION                 | Tag of the FABLE Broker service image that will run inside the testcontainer    | latest      |
+| PYTEST_RESOLVER_SERVICE_BASE_URL<sup>1)</sup> | Base URL for the FABLE Resolver service                                         |             |
+| PYTEST_RESOLVER_SERVICE_VERSION               | Tag of the FABLE Resolver service image that will run inside the testcontainer. | latest      |
+| PYTEST_GPAS_WSDL_URL<sup>1)</sup>             | WSDL URL for the gPAS service                                                   |             |
+| PYTEST_GPAS_DOMAIN_WSDL_URL<sup>1)</sup>      | WSDL URL for the gPAS domain service                                            |             |
+| PYTEST_EPIX_WSDL_URL<sup>1)</sup>             | WSDL URL for the E-PIX service                                                  |             |
+| PYTEST_EPIX_MANAGEMENT_WSDL_URL<sup>1)</sup>  | WSDL URL for the E-PIX management service                                       |             |
 
-<sup>1)</sup> If defined, pytest will not spin up a test container.
+<sup>1)</sup> If defined, pytest will not spin up a test container.<br>
+
+> [!WARNING]
+> The tests assume that the Resolver service is connected to E-PIX and gPAS.
 
 ## License
 

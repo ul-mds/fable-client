@@ -1,6 +1,6 @@
 [project]
 name = "fable-client"
-version = "0.11.0"
+version = "0.12.0"
 description = "HTTP-based client for interacting with the FABLE services for privacy-preserving record linkage with Bloom filters."
 authors = [
     {name = "Maximilian Jugl"},
@@ -54,7 +54,6 @@ markers = [
     "integration: mark a test as an integration test."
 ]
 env_files = [
-    ".env",
     ".env.test"
 ]
 
@@ -71,5 +70,6 @@ dev = [
     "pre-commit (>=4.6.1,<5.0.0)",
     "readme-coverage-badger (>=1.1.0,<2.0.0)",
     "ruff (>=0.16.0,<0.17.0)",
-    "docker (>=7.2.0,<8.0.0)"
+    "docker (>=7.2.0,<8.0.0)",
+    "mosaic-python-client (>=0.3.0,<0.4.0)"
 ]

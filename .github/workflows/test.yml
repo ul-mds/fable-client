@@ -33,3 +33,4 @@ jobs:
         env:
           PYTEST_PPRL_SERVICE_VERSION: latest
           PYTEST_BROKER_SERVICE_VERSION: latest
+          PYTEST_RESOLVER_SERVICE_VERSION: latest
