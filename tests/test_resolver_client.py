@@ -1,3 +1,4 @@
+import httpx2
 import pytest
 from fable_model import (
     BaseMaskRequest,
@@ -103,3 +104,11 @@ def test_fetch_results(resolver_client, session, domain_name, pseudonym):
 
     assert model.finished
     assert len(model.matches) == 0
+
+
+def test_version(resolver_base_url, resolver_client):
+    assert resolver_client.version == httpx2.get(resolver_base_url).json()["version"]
+
+
+def test_healthiness(resolver_client):
+    assert resolver_client.is_healthy
