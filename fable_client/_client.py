@@ -3,6 +3,7 @@ from typing import Literal, TypeVar, overload
 
 import httpx2 as httpx
 from fable_model import (
+    ClientCreationRequest,
     ClientResultRequest,
     ClientResultResponse,
     ClientSubmissionRequest,
@@ -11,6 +12,9 @@ from fable_model import (
     EntityTransformRequest,
     EntityTransformResponse,
     HealthResponse,
+    PseudonymMatchResponse,
+    PseudonymsSubmissionRequest,
+    ResultsFetchingRequest,
     ServiceBaseInformation,
     SessionCreationRequest,
     SessionCreationResponse,
@@ -21,10 +25,10 @@ from fable_model import (
     VectorMatchRequest,
     VectorMatchResponse,
 )
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 _MI = TypeVar("_MI", bound=BaseModel)
-_MO = TypeVar("_MO", bound=BaseModel)
+_MO = TypeVar("_MO")
 
 
 class GenericErrorResponse(BaseModel):
@@ -106,6 +110,16 @@ class BaseClient:
         self,
         path: str,
         model_in: _MI | None,
+        model_out: TypeAdapter[_MO],
+        method: Literal["POST", "GET", "PUT", "DELETE", "PATCH"] = "POST",
+        expected_code: int = httpx.codes.OK,
+    ) -> _MO: ...
+
+    @overload
+    def _request(
+        self,
+        path: str,
+        model_in: _MI | None,
         model_out: None,
         method: Literal["POST", "GET", "PUT", "DELETE", "PATCH"] = "POST",
         expected_code: int = httpx.codes.OK,
@@ -115,7 +129,7 @@ class BaseClient:
         self,
         path: str,
         model_in: _MI | None,
-        model_out: type[_MO] | None,
+        model_out: type[_MO] | TypeAdapter[_MO] | None,
         method: Literal["POST", "GET", "PUT", "DELETE", "PATCH"] = "POST",
         expected_code: int = httpx.codes.OK,
     ) -> _MO | None:
@@ -129,6 +143,9 @@ class BaseClient:
 
         if model_out is None:
             return None
+
+        if isinstance(model_out, TypeAdapter):
+            return model_out.validate_python(r.json())
 
         return model_out.model_validate(r.json())
 
@@ -179,13 +196,30 @@ class BrokerClient(BaseClient):
         return self._request(f"session/{session}", None, SessionGetResponse, method="GET")
 
     def delete_session(self, request: SessionDeletionRequest) -> None:
-        return self._request("session", request, None, method="DELETE", expected_code=httpx.codes.ACCEPTED)
+        self._request("session", request, None, method="DELETE", expected_code=httpx.codes.ACCEPTED)
 
     def refresh_session(self, request: SessionUpdateRequest) -> SessionUpdateResponse:
         return self._request("session", request, SessionUpdateResponse, method="PATCH")
 
     def submit(self, request: ClientSubmissionRequest) -> None:
-        return self._request("session/submit", request, None, expected_code=httpx.codes.ACCEPTED)
+        self._request("session/submit", request, None, expected_code=httpx.codes.ACCEPTED)
 
     def result(self, request: ClientResultRequest) -> ClientResultResponse:
         return self._request("session/result", request, ClientResultResponse)
+
+
+class ResolverClient(BaseClient):
+    def get_available_attributes(self) -> list[str]:
+        return self._request("data-source/attributes", None, TypeAdapter(list[str]), method="GET")
+
+    def get_available_metadata_attributes(self) -> list[str]:
+        return self._request("data-source/metadata-attributes", None, TypeAdapter(list[str]), method="GET")
+
+    def register_client(self, request: ClientCreationRequest) -> None:
+        self._request("resolve/register", request, None, expected_code=httpx.codes.CREATED)
+
+    def submit(self, request: PseudonymsSubmissionRequest) -> None:
+        self._request("resolve", request, None, expected_code=httpx.codes.ACCEPTED, method="PUT")
+
+    def fetch_results(self, request: ResultsFetchingRequest) -> PseudonymMatchResponse:
+        return self._request("resolve", request, PseudonymMatchResponse)

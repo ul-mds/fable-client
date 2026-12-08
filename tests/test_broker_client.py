@@ -6,8 +6,6 @@ from fable_model import (
     ClientResultRequest,
     ClientSubmissionRequest,
     MatchConfig,
-    SessionCreationRequest,
-    SessionDeletionRequest,
     SessionUpdateRequest,
     SimilarityAggregator,
     SimilarityMeasure,
@@ -16,33 +14,6 @@ from fable_model import (
 from tests.helpers import assert_eventually, next_random_meta_vec, next_random_string
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture
-def session(broker_client):
-    session_name = next_random_string()
-
-    r = broker_client.create_session(
-        SessionCreationRequest(
-            session=session_name,
-            match_config=MatchConfig(
-                measures=[SimilarityMeasure.cosine, SimilarityMeasure.jaccard],
-                thresholds=[0.9],
-                aggregator=SimilarityAggregator.avg,
-            ),
-        ),
-    )
-
-    assert r.session.get_secret_value() == session_name
-
-    yield r
-
-    broker_client.delete_session(
-        SessionDeletionRequest(
-            session=session_name,
-            token=r.token,
-        ),
-    )
 
 
 @pytest.fixture
