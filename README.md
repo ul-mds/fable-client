@@ -1,7 +1,7 @@
-[![PyPI](https://img.shields.io/pypi/v/fable-client?cacheSeconds=0)](https://pypi.org/project/fable-client/)
-[![Python Versions](https://img.shields.io/pypi/pyversions/fable-client?cacheSeconds=0)](https://pypi.org/project/fable-client/)
+[![PyPI](https://img.shields.io/pypi/v/fable-client?cacheSeconds=0&label=PyPI)](https://pypi.org/project/fable-client/)
+[![Python Versions](https://img.shields.io/pypi/pyversions/fable-client?cacheSeconds=0&label=Python)](https://pypi.org/project/fable-client/)
 ![Code Coverage](https://img.shields.io/badge/Coverage-93%25-green.svg)
-[![License](https://img.shields.io/pypi/l/fable-client?cacheSeconds=0)](https://pypi.org/project/fable-client/)
+[![License](https://img.shields.io/pypi/l/fable-client?cacheSeconds=0&label=License)](https://pypi.org/project/fable-client/)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white)](https://conventionalcommits.org)
 
 # FABLE Client
