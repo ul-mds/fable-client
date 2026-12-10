@@ -41,6 +41,7 @@ fable = "fable_client.main:run_cli"
 faker = [ "faker (>=40.0.0)" ]
 
 [project.urls]
+homepage = "https://github.com/ul-mds/fable"
 repository = "https://github.com/ul-mds/fable-client"
 
 [tool.poetry]
